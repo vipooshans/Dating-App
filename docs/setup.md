@@ -1,0 +1,111 @@
+# Setup guide
+
+## 1. Prerequisites
+
+| Tool | Version | Check | Why |
+| --- | --- | --- | --- |
+| Node.js | 22+ (24 recommended, see `.nvmrc`) | `node -v` | Runs the backend, Expo CLI and Vite |
+| npm | 10+ | `npm -v` | Package manager |
+| Git | any recent | `git --version` | Version control |
+| Docker Desktop | 4.x+ | `docker info` | Runs PostgreSQL + PostGIS (Phase 2+) |
+| Android Studio | latest | the SDK is under `%LOCALAPPDATA%\Android\Sdk` | Android emulator and native builds |
+| JDK | 17 | `java -version` | Required by the Android Gradle build |
+| Xcode (macOS only) | latest | `xcodebuild -version` | iOS simulator and builds |
+
+> **Windows:** you can't build for iOS locally. Use `npx eas-cli build -p ios` (cloud build) or a Mac. Android works fully on Windows.
+
+Set `ANDROID_HOME` to your SDK path (e.g. `C:\Users\<you>\AppData\Local\Android\Sdk`) and add `%ANDROID_HOME%\platform-tools` to `PATH` so `adb` works.
+
+## 2. Install dependencies
+
+```bash
+# from the repository root
+npm run install:all
+```
+
+This runs `npm install` in `backend/`, `mobile/` and `admin/`. They are separate packages, not npm workspaces, because React Native's Metro bundler works best with each app owning its `node_modules`.
+
+> In `mobile/`, always add packages with `npx expo install <pkg>` rather than `npm install <pkg>`. It picks versions compatible with Expo SDK 58.
+
+## 3. Configure environment
+
+```bash
+cp backend/.env.example backend/.env
+cp mobile/.env.example  mobile/.env      # optional, see "Connecting the phone" below
+```
+
+The backend validates its environment at startup and exits with a clear message if a value is wrong.
+
+## 4. Run
+
+Open three terminals:
+
+```bash
+npm run dev:backend   # http://localhost:4000/api/health
+npm run dev:admin     # http://localhost:5173
+npm run dev:mobile    # Expo dev server
+```
+
+### Running the mobile app
+
+There are two ways to run the mobile app:
+
+**A. Development build (the project standard)**
+
+The app includes `expo-dev-client`. Later phases need native modules (Google Maps, LiveKit, RevenueCat) that Expo Go cannot load, so a development build is the long-term setup.
+
+```bash
+cd mobile
+npm run android      # = npx expo run:android, builds and installs on emulator/device (first build ≈ 5–15 min)
+npm run ios          # macOS only
+```
+
+After the first build, `npm run dev:mobile` is enough. The dev build reconnects to Metro. Rebuild only after adding a native package.
+
+**B. Expo Go (quick preview, Phase 1 only)**
+
+```bash
+cd mobile
+npm run start:go
+```
+
+Scan the QR code with the Expo Go app. This works until Phase 5, when Google Maps is added.
+
+### Connecting the phone to the backend
+
+The app finds the API in this order:
+
+1. `EXPO_PUBLIC_API_URL` in `mobile/.env`, if set.
+2. Otherwise, the LAN IP your computer serves Metro from, on port 4000. This works for a physical phone on the same Wi-Fi.
+3. Otherwise, `http://10.0.2.2:4000/api` on the Android emulator, or `http://localhost:4000/api` on the iOS simulator.
+
+The **Discover** tab shows a *Backend connection* card with the resolved URL and live status.
+
+## 5. Verify
+
+```bash
+npm run check    # backend typecheck + tests, mobile typecheck + lint, admin build
+curl http://localhost:4000/api/health
+```
+
+## 6. Database (prepared for Phase 2)
+
+```bash
+# Start Docker Desktop first
+npm run db:up        # PostgreSQL 17 + PostGIS 3.5 on 127.0.0.1:5432
+npm run db:logs
+npm run db:down
+```
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Discover tab shows **Offline / Cannot reach LoveMap server** | Backend not running, phone on another network, or firewall | Start `npm run dev:backend`; put the phone on the same Wi-Fi; allow Node.js through Windows Defender Firewall (Private networks); or set `EXPO_PUBLIC_API_URL=http://<your-PC-IP>:4000/api` and restart Metro with `npx expo start -c` |
+| `Cannot read properties of undefined (reading 'config')` running tests | Vitest started from a lowercase drive path (`e:\`) on Windows | Use `npm test`; its launcher (`backend/scripts/vitest.mjs`) normalises the path |
+| `failed to connect to the docker API ... dockerDesktopLinuxEngine` | Docker Desktop isn't running | Start Docker Desktop and wait until it says *Engine running* |
+| `port 4000 already in use` (`EADDRINUSE`) | Another backend instance is running | Close it, or set `PORT=4001` in `backend/.env` (and update `EXPO_PUBLIC_API_URL`) |
+| `npm error 403 ... typescript-7.x` | Registry policy blocks very new packages | Keep the pinned `typescript ~6.0.3` |
+| Expo: `SDK version mismatch` / native module not found | App installed from an older build | Re-run `npm run android` to rebuild the dev client |
+| Metro shows stale code or env values | Metro cache | `npx expo start -c` |
+| `adb: command not found` | Platform tools not on PATH | Add `%ANDROID_HOME%\platform-tools` to PATH |

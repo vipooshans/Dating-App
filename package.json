@@ -1,0 +1,20 @@
+{
+  "name": "lovemap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LoveMap — Find Your Connection. Discover Your World.",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix mobile install && npm --prefix admin install",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:mobile": "npm --prefix mobile run start",
+    "dev:admin": "npm --prefix admin run dev",
+    "test": "npm --prefix backend test",
+    "check": "npm --prefix backend run typecheck && npm --prefix backend test && npm --prefix mobile run typecheck && npm --prefix mobile run lint && npm --prefix admin run build"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
