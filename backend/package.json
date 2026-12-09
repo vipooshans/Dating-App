@@ -14,7 +14,14 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/vitest.mjs run",
-    "test:watch": "node scripts/vitest.mjs"
+    "test:watch": "node scripts/vitest.mjs",
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio",
+    "db:status": "prisma migrate status"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

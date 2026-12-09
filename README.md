@@ -9,7 +9,7 @@ LoveMap is a location-based dating and social discovery app for Android and iOS.
 | [`mobile/`](mobile/) | Expo SDK 58 · React Native 0.88 · Expo Router · Reanimated 4 · TypeScript | Android & iOS app |
 | [`backend/`](backend/) | Node.js 24 · Express 5 · TypeScript · Zod · Pino · Vitest | REST API (+ Socket.IO from Phase 8) |
 | [`admin/`](admin/) | Vite 8 · React 19 · TypeScript | Admin dashboard |
-| `docker-compose.yml` | PostgreSQL 17 + PostGIS 3.5 | Database (used from Phase 2) |
+| Database | PostgreSQL 18 + PostGIS 3.6 · Prisma 7 | 19 tables, migrations, geo queries (local install or `docker-compose.yml`) |
 
 ## Quick start
 
@@ -38,7 +38,7 @@ Legend: ✅ done and verified · 🚧 in progress · ⬜ not started
 | # | Phase | Status |
 | --- | --- | --- |
 | 1 | Development environment & project initialization | ✅ |
-| 2 | PostgreSQL, PostGIS & Prisma | ⬜ |
+| 2 | PostgreSQL, PostGIS & Prisma | ✅ |
 | 3 | Authentication & account management | ⬜ |
 | 4 | Profile creation & photo uploads | ⬜ |
 | 5 | Google Maps & GPS integration | ⬜ |
@@ -62,6 +62,17 @@ Legend: ✅ done and verified · 🚧 in progress · ⬜ not started
 - ✅ Mobile → backend connection: the Discover tab shows live API status and latency, and auto-detects the dev machine's IP
 - ✅ Admin: dark dashboard shell with live API status (requests proxied by Vite)
 - ✅ Docker Compose file for PostgreSQL 17 + PostGIS 3.5
+
+### Phase 2: what works today
+
+- ✅ PostgreSQL 18 + PostGIS 3.6 connected through Prisma 7 (driver adapter)
+- ✅ 19 tables and 17 enums covering every feature area; see [docs/database.md](docs/database.md) for the ER diagram
+- ✅ UUID keys, foreign keys with explicit delete rules, unique constraints and indexes, plus GiST spatial indexes on user and event locations
+- ✅ Database CHECK rules: age 18+, no self-likes or self-blocks, ordered match pairs (no duplicate matches), valid preference ranges
+- ✅ `geo.service.ts`: store, update and delete a location; radius search with `ST_DWithin`, nearest first, excluding hidden, paused and inactive users
+- ✅ Seeded interest and hobby catalogue (32 entries)
+- ✅ `/api/health` reports database status and PostGIS version (503 if the database is down)
+- ✅ 16 automated tests on an isolated `lovemap_test` database
 
 ### Not functional yet (shown honestly in the app)
 

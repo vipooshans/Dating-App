@@ -30,6 +30,11 @@ export function ServerStatusCard() {
           {state.data.uptimeSeconds}s
         </Text>
       ) : null}
+      {state.status === 'online' ? (
+        <Text style={[styles.detail, state.data.database !== 'ok' && styles.error]}>
+          Database: {state.data.database === 'ok' ? `connected · PostGIS ${state.data.postgis}` : 'unreachable'}
+        </Text>
+      ) : null}
       {state.status === 'offline' ? <Text style={styles.error}>{state.error}</Text> : null}
 
       <Text style={styles.url} numberOfLines={1}>

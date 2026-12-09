@@ -10,7 +10,8 @@ describe('GET /api/health', () => {
     const res = await request(app).get('/api/health');
 
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ status: 'ok', service: 'lovemap-api' });
+    expect(res.body).toMatchObject({ status: 'ok', service: 'lovemap-api', database: 'ok' });
+    expect(res.body.postgis).toMatch(/^3\./);
     expect(typeof res.body.uptimeSeconds).toBe('number');
     expect(res.headers['x-request-id']).toBeDefined();
   });

@@ -105,14 +105,35 @@ npm run check    # backend typecheck + tests, mobile typecheck + lint, admin bui
 curl http://localhost:4000/api/health
 ```
 
-## 6. Database (prepared for Phase 2)
+> **Windows APK build fails with `ninja: error: mkdir(...): No such file or directory`.** The native build path is longer than Windows' 260-character limit, and the Android SDK's CMake 3.22.1 ships ninja 1.10, which can't handle longer paths. Fix it in one of these ways: (a) build in the cloud with `npx eas-cli build -p android --profile preview`; (b) enable Windows long paths (`LongPathsEnabled=1`, admin) **and** install a newer CMake in Android Studio's SDK Manager, then set `cmake.dir` in `android/local.properties`; or (c) move the project to a very short path such as `C:\lm`.
+
+## 6. Database
+
+You can use either a local PostgreSQL install or Docker. Both need PostGIS.
+
+**Local PostgreSQL (Windows installer).** Install PostGIS with *Stack Builder → Spatial Extensions*. Create the database, then point `DATABASE_URL` in `backend/.env` at it:
 
 ```bash
-# Start Docker Desktop first
-npm run db:up        # PostgreSQL 17 + PostGIS 3.5 on 127.0.0.1:5432
-npm run db:logs
-npm run db:down
+# backend/.env
+DATABASE_URL=postgresql://postgres:<password>@localhost:5432/lovemap?schema=public
 ```
+
+**Docker:**
+
+```bash
+npm run db:up        # PostgreSQL 17 + PostGIS 3.5 on 127.0.0.1:5432
+```
+
+Then, in `backend/`:
+
+```bash
+npm run db:deploy    # apply migrations (creates all tables, enables PostGIS)
+npm run db:seed      # interest & hobby catalogue
+npm test             # creates <db>_test automatically and runs DB tests
+curl http://localhost:4000/api/health   # → "database":"ok","postgis":"3.x"
+```
+
+See [database.md](database.md) for the schema, ER diagram and commands.
 
 ## Troubleshooting
 
