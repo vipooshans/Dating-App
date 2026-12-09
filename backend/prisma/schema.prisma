@@ -1,0 +1,631 @@
+// LoveMap database schema — PostgreSQL 18 + PostGIS 3.6
+//
+// Geography columns use `Unsupported("geography(Point, 4326)")`: Prisma creates and indexes
+// them, but they are read/written only through raw SQL in src/services/geo.service.ts.
+// Coordinates are WGS84 (SRID 4326) and distances are in metres.
+//
+// Account deletion: users are soft-deleted (status DELETED + deletedAt), then purged by a
+// retention job; foreign keys below define what the purge removes (Cascade) and what safety
+// records keep with the user reference cleared (SetNull).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum AccountStatus {
+  /// Registered, profile not complete — cannot enter discovery.
+  PENDING_PROFILE
+  ACTIVE
+  SUSPENDED
+  BANNED
+  /// Soft-deleted, awaiting purge.
+  DELETED
+}
+
+enum Gender {
+  MAN
+  WOMAN
+  NON_BINARY
+  OTHER
+}
+
+enum InterestKind {
+  INTEREST
+  HOBBY
+}
+
+enum PhotoModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SwipeAction {
+  LIKE
+  SUPER_LIKE
+  PASS
+}
+
+enum MatchStatus {
+  ACTIVE
+  UNMATCHED
+  /// Ended because one side blocked the other.
+  BLOCKED
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VOICE
+  SYSTEM
+}
+
+enum ReportReason {
+  FAKE_PROFILE
+  INAPPROPRIATE_CONTENT
+  HARASSMENT
+  SPAM_OR_SCAM
+  UNDERAGE
+  OFFLINE_BEHAVIOUR
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  ACTIONED
+  DISMISSED
+}
+
+enum VerificationType {
+  EMAIL
+  PHONE
+  SELFIE
+  LIVENESS
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum SubscriptionPlatform {
+  APP_STORE
+  PLAY_STORE
+  PROMOTIONAL
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  IN_GRACE_PERIOD
+  BILLING_ISSUE
+  CANCELLED
+  EXPIRED
+  PAUSED
+}
+
+enum EventCategory {
+  MUSIC
+  SOCIAL
+  FOOD_AND_DRINK
+  SPORTS
+  ARTS
+  OUTDOORS
+  WEEKEND_ACTIVITY
+  OTHER
+}
+
+enum EventStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum EventSource {
+  USER
+  PROVIDER
+}
+
+enum NotificationType {
+  NEW_MATCH
+  NEW_MESSAGE
+  NEW_LIKE
+  SUPER_LIKE
+  INCOMING_CALL
+  MISSED_CALL
+  VERIFICATION_UPDATE
+  SUBSCRIPTION_UPDATE
+  SYSTEM
+}
+
+enum CallType {
+  AUDIO
+  VIDEO
+}
+
+enum CallStatus {
+  RINGING
+  ACCEPTED
+  REJECTED
+  MISSED
+  ENDED
+  FAILED
+}
+
+// ───────────────────────────── Identity ─────────────────────────────
+
+model User {
+  id              String        @id @default(uuid()) @db.Uuid
+  /// Stored lower-cased and trimmed by the application.
+  email           String        @unique
+  emailVerifiedAt DateTime?
+  /// E.164 format, e.g. +94771234567.
+  phone           String?       @unique
+  phoneVerifiedAt DateTime?
+  passwordHash    String
+  role            Role          @default(USER)
+  status          AccountStatus @default(PENDING_PROFILE)
+
+  fullName    String
+  displayName String
+  dateOfBirth DateTime @db.Date
+  gender      Gender?
+  bio         String?  @db.VarChar(500)
+
+  /// Shows the verified badge — set only when a SELFIE/LIVENESS verification is approved.
+  isVerified   Boolean   @default(false)
+  /// Cached from Subscription by the RevenueCat webhook; the server re-checks before granting premium.
+  premiumUntil DateTime?
+
+  lastActiveAt DateTime?
+  suspendedAt  DateTime?
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  refreshTokens RefreshToken[]
+  photos        UserPhoto[]
+  location      UserLocation?
+  interests     UserInterest[]
+  preference    UserPreference?
+
+  likesSent     Like[] @relation("LikeFrom")
+  likesReceived Like[] @relation("LikeTo")
+
+  matchesAsA       Match[] @relation("MatchUserA")
+  matchesAsB       Match[] @relation("MatchUserB")
+  matchesUnmatched Match[] @relation("MatchUnmatchedBy")
+
+  messagesSent Message[]
+
+  blocksMade     Block[] @relation("BlockBlocker")
+  blocksReceived Block[] @relation("BlockBlocked")
+
+  reportsMade     Report[] @relation("ReportReporter")
+  reportsReceived Report[] @relation("ReportReported")
+  reportsReviewed Report[] @relation("ReportReviewer")
+
+  verifications         Verification[] @relation("VerificationUser")
+  verificationsReviewed Verification[] @relation("VerificationReviewer")
+
+  subscriptions   Subscription[]
+  eventsCreated   Event[]        @relation("EventCreator")
+  eventsModerated Event[]        @relation("EventModerator")
+  savedPlaces     SavedPlace[]
+  notifications   Notification[]
+  callsMade       VideoCall[]    @relation("CallCaller")
+  callsReceived   VideoCall[]    @relation("CallCallee")
+  auditLogs       AuditLog[]
+
+  @@index([status, lastActiveAt])
+  @@index([role])
+}
+
+/// Refresh tokens are stored hashed. Rotation: each use revokes the token and issues a new one in
+/// the same family; reuse of a revoked token revokes the whole family (theft detection).
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  tokenHash    String    @unique
+  familyId     String    @db.Uuid
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?   @db.Uuid
+  userAgent    String?   @db.VarChar(255)
+  ipAddress    String?   @db.VarChar(64)
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+// ───────────────────────────── Profile ─────────────────────────────
+
+model UserPhoto {
+  id               String                @id @default(uuid()) @db.Uuid
+  userId           String                @db.Uuid
+  /// Public delivery URL (Cloudinary/S3 via CDN).
+  url              String
+  /// Provider object key, used to delete the file from storage.
+  storageKey       String
+  /// 0 = primary photo. Unique per user.
+  position         Int
+  width            Int?
+  height           Int?
+  moderationStatus PhotoModerationStatus @default(PENDING)
+  createdAt        DateTime              @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports Report[]
+
+  @@unique([userId, position])
+  @@index([moderationStatus])
+}
+
+/// A user's current location. Exact coordinates never leave the server; other users only ever
+/// receive a fuzzed position and a bucketed distance.
+model UserLocation {
+  userId         String                                @id @db.Uuid
+  point          Unsupported("geography(Point, 4326)")
+  accuracyMeters Float?
+  city           String?
+  countryCode    String?                               @db.Char(2)
+  /// User chose to hide their location: excluded from map and distance-based discovery.
+  isHidden       Boolean                               @default(false)
+  updatedAt      DateTime                              @default(now()) @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([point], type: Gist)
+  @@index([updatedAt])
+}
+
+model Interest {
+  id        String       @id @default(uuid()) @db.Uuid
+  name      String       @unique
+  kind      InterestKind
+  emoji     String?
+  createdAt DateTime     @default(now())
+
+  users UserInterest[]
+}
+
+model UserInterest {
+  userId     String   @db.Uuid
+  interestId String   @db.Uuid
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interest Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+
+  @@id([userId, interestId])
+  @@index([interestId])
+}
+
+model UserPreference {
+  userId          String   @id @db.Uuid
+  interestedIn    Gender[]
+  minAge          Int      @default(18)
+  maxAge          Int      @default(99)
+  maxDistanceKm   Int      @default(25)
+  /// Paused users are hidden from discovery and the map but keep their matches and chats.
+  discoveryPaused Boolean  @default(false)
+  showDistance    Boolean  @default(true)
+
+  notifyMatches  Boolean @default(true)
+  notifyMessages Boolean @default(true)
+  notifyLikes    Boolean @default(true)
+  notifyCalls    Boolean @default(true)
+
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Matching ─────────────────────────────
+
+/// One swipe per (from, to) pair. PASS is stored too so passed profiles are not shown again.
+model Like {
+  id         String      @id @default(uuid()) @db.Uuid
+  fromUserId String      @db.Uuid
+  toUserId   String      @db.Uuid
+  action     SwipeAction
+  createdAt  DateTime    @default(now())
+
+  fromUser User @relation("LikeFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User @relation("LikeTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId])
+  @@index([toUserId, action])
+}
+
+/// A mutual match. The pair is stored ordered (userAId < userBId, enforced by a CHECK
+/// constraint) so the unique index makes duplicate matches impossible.
+model Match {
+  id            String      @id @default(uuid()) @db.Uuid
+  userAId       String      @db.Uuid
+  userBId       String      @db.Uuid
+  status        MatchStatus @default(ACTIVE)
+  createdAt     DateTime    @default(now())
+  endedAt       DateTime?
+  endedByUserId String?     @db.Uuid
+
+  userA        User          @relation("MatchUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB        User          @relation("MatchUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  endedBy      User?         @relation("MatchUnmatchedBy", fields: [endedByUserId], references: [id], onDelete: SetNull)
+  conversation Conversation?
+  calls        VideoCall[]
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+  @@index([status])
+}
+
+// ───────────────────────────── Messaging ─────────────────────────────
+
+model Conversation {
+  id            String    @id @default(uuid()) @db.Uuid
+  matchId       String    @unique @db.Uuid
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  match    Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([lastMessageAt])
+}
+
+model Message {
+  id              String      @id @default(uuid()) @db.Uuid
+  conversationId  String      @db.Uuid
+  senderId        String      @db.Uuid
+  type            MessageType @default(TEXT)
+  body            String?     @db.VarChar(2000)
+  mediaUrl        String?
+  mediaDurationMs Int?
+  /// Read receipt (1:1 chats: set when the recipient reads it). Unread = readAt IS NULL.
+  readAt          DateTime?
+  /// Deleted for everyone: content is wiped, the row remains as a tombstone.
+  deletedAt       DateTime?
+  createdAt       DateTime    @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  reports      Report[]
+
+  @@index([conversationId, createdAt])
+  @@index([conversationId, readAt])
+}
+
+// ───────────────────────────── Safety ─────────────────────────────
+
+model Block {
+  id        String   @id @default(uuid()) @db.Uuid
+  blockerId String   @db.Uuid
+  blockedId String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  blocker User @relation("BlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+/// Safety reports outlive account deletion: user references are cleared, not cascaded.
+model Report {
+  id             String       @id @default(uuid()) @db.Uuid
+  reporterId     String?      @db.Uuid
+  reportedUserId String?      @db.Uuid
+  messageId      String?      @db.Uuid
+  photoId        String?      @db.Uuid
+  reason         ReportReason
+  details        String?      @db.VarChar(2000)
+  status         ReportStatus @default(OPEN)
+  reviewedById   String?      @db.Uuid
+  reviewedAt     DateTime?
+  resolutionNote String?      @db.VarChar(2000)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  reporter     User?      @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  reportedUser User?      @relation("ReportReported", fields: [reportedUserId], references: [id], onDelete: SetNull)
+  reviewedBy   User?      @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  message      Message?   @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  photo        UserPhoto? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([reportedUserId])
+}
+
+/// Email/phone codes are stored hashed. Selfie/liveness checks keep only the provider's reference
+/// and decision — never raw biometric data or identity documents.
+model Verification {
+  id              String             @id @default(uuid()) @db.Uuid
+  userId          String             @db.Uuid
+  type            VerificationType
+  status          VerificationStatus @default(PENDING)
+  codeHash        String?
+  attempts        Int                @default(0)
+  provider        String?
+  providerRef     String?
+  reviewedById    String?            @db.Uuid
+  reviewedAt      DateTime?
+  rejectionReason String?
+  expiresAt       DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  user       User  @relation("VerificationUser", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("VerificationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, type])
+  @@index([status, type])
+}
+
+// ───────────────────────────── Premium ─────────────────────────────
+
+/// Written only by the verified RevenueCat webhook / server-side receipt checks.
+model Subscription {
+  id                    String               @id @default(uuid()) @db.Uuid
+  userId                String               @db.Uuid
+  platform              SubscriptionPlatform
+  productId             String
+  entitlement           String               @default("premium")
+  status                SubscriptionStatus
+  originalTransactionId String?              @unique
+  currentPeriodStart    DateTime?
+  currentPeriodEnd      DateTime?
+  willRenew             Boolean              @default(true)
+  cancelledAt           DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([currentPeriodEnd])
+}
+
+// ───────────────────────────── Places & events ─────────────────────────────
+
+/// Public events at public venues only — never a user's home or private address.
+model Event {
+  id            String                                @id @default(uuid()) @db.Uuid
+  creatorId     String?                               @db.Uuid
+  source        EventSource                           @default(USER)
+  externalId    String?
+  title         String                                @db.VarChar(140)
+  description   String?                               @db.VarChar(4000)
+  category      EventCategory
+  startsAt      DateTime
+  endsAt        DateTime?
+  venueName     String
+  address       String?
+  point         Unsupported("geography(Point, 4326)")
+  imageUrl      String?
+  status        EventStatus                           @default(PENDING_REVIEW)
+  moderatedById String?                               @db.Uuid
+  moderatedAt   DateTime?
+  createdAt     DateTime                              @default(now())
+  updatedAt     DateTime                              @updatedAt
+
+  creator     User? @relation("EventCreator", fields: [creatorId], references: [id], onDelete: SetNull)
+  moderatedBy User? @relation("EventModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+
+  @@unique([source, externalId])
+  @@index([point], type: Gist)
+  @@index([status, startsAt])
+}
+
+/// A public business (Google Places) the user bookmarked as a date spot.
+model SavedPlace {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  googlePlaceId String
+  name          String
+  address       String?
+  category      String?
+  latitude      Float
+  longitude     Float
+  note          String?  @db.VarChar(280)
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, googlePlaceId])
+}
+
+// ───────────────────────────── Notifications & calls ─────────────────────────────
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  type      NotificationType
+  title     String
+  body      String?
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+}
+
+model VideoCall {
+  id        String     @id @default(uuid()) @db.Uuid
+  matchId   String     @db.Uuid
+  callerId  String     @db.Uuid
+  calleeId  String     @db.Uuid
+  type      CallType
+  status    CallStatus @default(RINGING)
+  /// LiveKit room name.
+  roomName  String     @unique
+  startedAt DateTime?
+  endedAt   DateTime?
+  endReason String?
+  createdAt DateTime   @default(now())
+
+  match  Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  caller User  @relation("CallCaller", fields: [callerId], references: [id], onDelete: Cascade)
+  callee User  @relation("CallCallee", fields: [calleeId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@index([calleeId, status])
+}
+
+// ───────────────────────────── Audit ─────────────────────────────
+
+/// Append-only record of security-relevant and admin actions.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  ipAddress  String?  @db.VarChar(64)
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@index([action, createdAt])
+}
+
+// ───────────────────────────── External (PostGIS) ─────────────────────────────
+
+/// Created and owned by the PostGIS extension. Declared external in prisma.config.ts.
+model spatial_ref_sys {
+  srid      Int     @id
+  auth_name String? @db.VarChar(256)
+  auth_srid Int?
+  srtext    String? @db.VarChar(2048)
+  proj4text String? @db.VarChar(2048)
+
+  @@ignore
+}

@@ -10,12 +10,14 @@ export interface ApiErrorBody {
 
 /** Mirrors backend/src/controllers/health.controller.ts → HealthResponse. */
 export interface HealthResponse {
-  status: 'ok';
+  status: 'ok' | 'degraded';
   service: 'lovemap-api';
   version: string;
   environment: string;
   uptimeSeconds: number;
   startedAt: string;
   timestamp: string;
-  database: 'not_configured' | 'ok' | 'error';
+  database: 'ok' | 'error';
+  postgis?: string;
+  databaseLatencyMs?: number;
 }

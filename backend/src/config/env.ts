@@ -22,8 +22,11 @@ const EnvSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
-  /** Used from PHASE 2 onwards (PostgreSQL + PostGIS). Optional until then. */
-  DATABASE_URL: z.string().url().optional(),
+  /** PostgreSQL + PostGIS connection string. */
+  DATABASE_URL: z
+    .string()
+    .regex(/^postgres(ql)?:\/\//, 'DATABASE_URL must be a postgresql:// connection string'),
+  DATABASE_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(10),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
