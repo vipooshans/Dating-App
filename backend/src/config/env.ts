@@ -14,7 +14,7 @@ const EnvSchema = z.object({
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
   /** Comma-separated list of allowed browser origins (admin dashboard). Mobile apps send no Origin. */
-  CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  CORS_ORIGINS: z.string().default('http://localhost:5173,http://localhost:8081'),
   /** Requests per IP per minute across the whole API (fine-grained limits are added per route later). */
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
   /** Set when running behind a reverse proxy / load balancer so client IPs are correct. */

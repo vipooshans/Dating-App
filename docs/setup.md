@@ -81,6 +81,23 @@ The app finds the API in this order:
 
 The **Discover** tab shows a *Backend connection* card with the resolved URL and live status.
 
+### Building a test APK (Android)
+
+This builds a standalone release APK, signed with the debug key, that you can install on any Android phone. Use it for testing only; Play Store builds come in Phase 15.
+
+```bash
+cd mobile
+# 1. Your PC's Wi-Fi IP (ipconfig → "Wireless LAN adapter Wi-Fi" → IPv4), e.g. 192.168.8.151
+export EXPO_PUBLIC_API_URL=http://192.168.8.151:4000/api
+# 2. Allow plain HTTP to the LAN backend. Test builds only; production uses HTTPS.
+export LOVEMAP_ALLOW_HTTP=1
+npx expo prebuild --platform android --clean
+cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+# → android/app/build/outputs/apk/release/app-release.apk
+```
+
+The API URL is built into the APK. If your PC's IP changes, rebuild. The phone must be on the same Wi-Fi, the backend must be running (`npm run dev:backend`), and Windows Firewall must allow Node.js on private networks.
+
 ## 5. Verify
 
 ```bash
