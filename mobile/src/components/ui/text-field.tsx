@@ -7,7 +7,9 @@ import {
   TextInput,
   View,
   type TextInputInstance,
+  Platform,
   type TextInputProps,
+  type TextStyle,
 } from 'react-native';
 
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
@@ -19,6 +21,12 @@ type Props = TextInputProps & {
   /** Masks the value and adds a show/hide toggle. */
   password?: boolean;
 };
+
+/**
+ * The box border already shows focus, so drop the browser's focus outline on web.
+ * React Native's types don't include 'none', hence the cast.
+ */
+const webInput = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
 
 /** Ref type for focusing a TextField from the parent (`useRef<TextFieldRef>(null)`). */
 export type TextFieldRef = TextInputInstance;
@@ -56,7 +64,7 @@ export const TextField = forwardRef<TextFieldRef, Props>(function TextField(
             setFocused(false);
             input.onBlur?.(e);
           }}
-          style={[styles.input, style]}
+          style={[styles.input, webInput, style]}
         />
         {password ? (
           <Pressable
@@ -80,7 +88,7 @@ export const TextField = forwardRef<TextFieldRef, Props>(function TextField(
 });
 
 const styles = StyleSheet.create({
-  root: { gap: Spacing.xs, flexGrow: 1 },
+  root: { gap: Spacing.xs },
   label: { ...Typography.caption, color: Colors.textSecondary },
   box: {
     flexDirection: 'row',
@@ -95,7 +103,8 @@ const styles = StyleSheet.create({
   },
   boxFocused: { borderColor: Colors.purple, backgroundColor: 'rgba(168,85,247,0.08)' },
   boxError: { borderColor: Colors.danger },
-  input: { flex: 1, color: Colors.text, fontSize: 16, paddingVertical: Spacing.md },
+  // minWidth 0 lets the input shrink in narrow rows.
+  input: { flex: 1, minWidth: 0, color: Colors.text, fontSize: 16, paddingVertical: Spacing.md },
   error: { ...Typography.caption, color: Colors.danger },
   hint: { ...Typography.caption, color: Colors.textMuted },
 });
