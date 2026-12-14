@@ -27,6 +27,16 @@ const EnvSchema = z.object({
     .string()
     .regex(/^postgres(ql)?:\/\//, 'DATABASE_URL must be a postgresql:// connection string'),
   DATABASE_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(10),
+
+  /**
+   * Signs access tokens (HS256) and keys the HMAC used to store one-time codes.
+   * Generate with: node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+   */
+  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
+  ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  /** Requests per IP per 15 minutes to the /auth endpoints (login, register, codes). */
+  AUTH_RATE_LIMIT_PER_15_MIN: z.coerce.number().int().positive().default(50),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
