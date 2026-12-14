@@ -25,8 +25,8 @@ declare global {
 /**
  * Requires `Authorization: Bearer <access token>`.
  *
- * The account is re-read on every request, so a suspension, ban or deletion takes effect
- * immediately instead of when the access token expires. An expired token gets the code
+ * The session and account are re-read on every request, so logout, a password change, a
+ * suspension, ban or deletion takes effect immediately instead of when the access token expires. An expired token gets the code
  * TOKEN_EXPIRED, which tells the client to refresh and retry.
  */
 export const requireAuth: RequestHandler = async (req, _res, next) => {
@@ -44,8 +44,14 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
     throw HttpError.unauthorized('Invalid access token');
   }
 
-  const user = await prisma.user.findUnique({ where: { id: claims.sub }, select: { status: true, role: true } });
-  if (!user) throw HttpError.unauthorized();
+  // One indexed lookup checks both that the session is still live (not logged out, not revoked by a
+  // password change) and the account's current status.
+  const session = await prisma.refreshToken.findFirst({
+    where: { familyId: claims.sid, userId: claims.sub, revokedAt: null, expiresAt: { gt: new Date() } },
+    select: { user: { select: { status: true, role: true } } },
+  });
+  if (!session) throw HttpError.unauthorized('This session has ended. Please sign in again.');
+  const { user } = session;
   try {
     assertCanSignIn(user);
   } catch {

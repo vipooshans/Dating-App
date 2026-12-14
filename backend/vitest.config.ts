@@ -36,6 +36,9 @@ export default defineConfig({
       NODE_ENV: 'test',
       LOG_LEVEL: 'silent',
       DATABASE_URL,
+      JWT_ACCESS_SECRET: 'test-only-secret-not-used-anywhere-else-0123456789',
+      // Tests sign up many users from one IP; the per-account limit is still tested.
+      AUTH_RATE_LIMIT_PER_15_MIN: '10000',
     },
   },
 });
