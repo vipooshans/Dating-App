@@ -8,7 +8,7 @@ import { pinoHttp } from 'pino-http';
 
 import { corsOrigins, env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
-import { apiRouter } from './routes/index.js';
+import { createApiRouter } from './routes/index.js';
 import { logger } from './utils/logger.js';
 
 /**
@@ -53,7 +53,7 @@ export function createApp() {
   );
   app.use(express.json({ limit: '100kb' }));
 
-  app.use('/api', apiRouter);
+  app.use('/api', createApiRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

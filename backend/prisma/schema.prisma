@@ -97,6 +97,8 @@ enum VerificationType {
   PHONE
   SELFIE
   LIVENESS
+  /// One-time code for "forgot password". Stored hashed like EMAIL/PHONE codes.
+  PASSWORD_RESET
 }
 
 enum VerificationStatus {
