@@ -1,6 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { forwardRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputInstance,
+  type TextInputProps,
+} from 'react-native';
 
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 
@@ -12,8 +20,11 @@ type Props = TextInputProps & {
   password?: boolean;
 };
 
+/** Ref type for focusing a TextField from the parent (`useRef<TextFieldRef>(null)`). */
+export type TextFieldRef = TextInputInstance;
+
 /** Labelled glass input with inline error and optional password visibility toggle. */
-export const TextField = forwardRef<TextInput, Props>(function TextField(
+export const TextField = forwardRef<TextFieldRef, Props>(function TextField(
   { label, error, hint, password, style, ...input },
   ref,
 ) {

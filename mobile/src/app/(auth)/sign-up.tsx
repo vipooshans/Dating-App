@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View, type TextInput } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { FormScreen } from '@/components/ui/form-screen';
 import { NeonButton } from '@/components/ui/neon-button';
 import { Notice } from '@/components/ui/notice';
-import { TextField } from '@/components/ui/text-field';
+import { TextField, type TextFieldRef } from '@/components/ui/text-field';
 import { TextLink } from '@/components/ui/text-link';
 import { Colors, Spacing, Typography } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
@@ -46,11 +46,11 @@ export default function SignUpScreen() {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
 
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const dayRef = useRef<TextInput>(null);
-  const monthRef = useRef<TextInput>(null);
-  const yearRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextFieldRef>(null);
+  const passwordRef = useRef<TextFieldRef>(null);
+  const dayRef = useRef<TextFieldRef>(null);
+  const monthRef = useRef<TextFieldRef>(null);
+  const yearRef = useRef<TextFieldRef>(null);
 
   function validate(): { dateOfBirth: string } | null {
     const next: Record<string, string> = {};

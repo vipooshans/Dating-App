@@ -29,28 +29,27 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** Restores the saved session at launch. Offline is kept apart from signed out so a dead network doesn't log you out. */
+async function restoreSession(): Promise<AuthState> {
+  try {
+    const result = await session.refresh();
+    return { status: 'signedIn', user: result.user };
+  } catch (err) {
+    if (err instanceof ApiError && (err.isNetworkError || err.status >= 500)) {
+      return { status: 'offline', message: err.message };
+    }
+    return { status: 'signedOut' };
+  }
+}
+
 export function AuthProvider({ children }: PropsWithChildren) {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
 
-  const restore = useCallback(async () => {
-    setState({ status: 'loading' });
-    try {
-      const result = await session.refresh();
-      setState({ status: 'signedIn', user: result.user });
-    } catch (err) {
-      if (err instanceof ApiError && (err.isNetworkError || err.status >= 500)) {
-        setState({ status: 'offline', message: err.message });
-      } else {
-        setState({ status: 'signedOut' });
-      }
-    }
-  }, []);
-
   useEffect(() => {
     session.setOnSessionEnded(() => setState({ status: 'signedOut' }));
-    void restore();
+    void restoreSession().then(setState);
     return () => session.setOnSessionEnded(undefined);
-  }, [restore]);
+  }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const result = await api.auth.login(email, password);
@@ -96,9 +95,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       signOutEverywhere,
       deleteAccount,
       setUser,
-      retry: () => void restore(),
+      retry: () => {
+        setState({ status: 'loading' });
+        void restoreSession().then(setState);
+      },
     }),
-    [state, signIn, signUp, signOut, signOutEverywhere, deleteAccount, setUser, restore],
+    [state, signIn, signUp, signOut, signOutEverywhere, deleteAccount, setUser],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

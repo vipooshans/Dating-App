@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View, type TextInput } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { BrandMark } from '@/components/ui/brand-mark';
 import { FormScreen } from '@/components/ui/form-screen';
 import { NeonButton } from '@/components/ui/neon-button';
 import { Notice } from '@/components/ui/notice';
-import { TextField } from '@/components/ui/text-field';
+import { TextField, type TextFieldRef } from '@/components/ui/text-field';
 import { TextLink } from '@/components/ui/text-link';
 import { Colors, Spacing, Typography } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
@@ -20,7 +20,7 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextFieldRef>(null);
 
   async function submit() {
     if (!email.trim() || !password) {
@@ -74,6 +74,7 @@ export default function SignInScreen() {
       <View style={styles.forgot}>
         <TextLink
           title="Forgot password?"
+          align="flex-end"
           onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.trim() } })}
         />
       </View>
@@ -89,7 +90,7 @@ export default function SignInScreen() {
 }
 
 const styles = StyleSheet.create({
-  forgot: { alignItems: 'flex-end', marginTop: -Spacing.sm },
+  forgot: { marginTop: -Spacing.sm },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: Spacing.xs },
   footerText: { ...Typography.caption, fontSize: 14, color: Colors.textSecondary },
 });

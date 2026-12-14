@@ -34,6 +34,12 @@ cp backend/.env.example backend/.env
 cp mobile/.env.example  mobile/.env      # optional, see "Connecting the phone" below
 ```
 
+Then set `JWT_ACCESS_SECRET` in `backend/.env` (required since Phase 3; at least 32 random characters, different per environment):
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
 The backend validates its environment at startup and exits with a clear message if a value is wrong.
 
 ## 4. Run
@@ -62,6 +68,8 @@ npm run ios          # macOS only
 
 After the first build, `npm run dev:mobile` is enough. The dev build reconnects to Metro. Rebuild only after adding a native package.
 
+> **Phase 3 added a native module (`expo-secure-store`).** If your dev build was installed before Phase 3, rebuild it once with `npm run android` / `npm run ios`.
+
 **B. Expo Go (quick preview, Phase 1 only)**
 
 ```bash
@@ -80,6 +88,14 @@ The app finds the API in this order:
 3. Otherwise, `http://10.0.2.2:4000/api` on the Android emulator, or `http://localhost:4000/api` on the iOS simulator.
 
 The **Discover** tab shows a *Backend connection* card with the resolved URL and live status.
+
+### Signing up in development
+
+No email provider is connected yet. Verification and password-reset codes are printed in the backend terminal:
+
+```
+INFO: 📧 [dev mail] Your LoveMap verification code: 649274
+```
 
 ### Building a test APK (Android)
 
@@ -145,5 +161,7 @@ See [database.md](database.md) for the schema, ER diagram and commands.
 | `port 4000 already in use` (`EADDRINUSE`) | Another backend instance is running | Close it, or set `PORT=4001` in `backend/.env` (and update `EXPO_PUBLIC_API_URL`) |
 | `npm error 403 ... typescript-7.x` | Registry policy blocks very new packages | Keep the pinned `typescript ~6.0.3` |
 | Expo: `SDK version mismatch` / native module not found | App installed from an older build | Re-run `npm run android` to rebuild the dev client |
+| Backend exits with `JWT_ACCESS_SECRET must be at least 32 characters` | Secret missing from `backend/.env` (new in Phase 3) | Generate one as shown in step 3 and add it |
+| App returns to the sign-in screen after reinstalling | The refresh token lives in the device keystore and is wiped on uninstall | Expected; sign in again |
 | Metro shows stale code or env values | Metro cache | `npx expo start -c` |
 | `adb: command not found` | Platform tools not on PATH | Add `%ANDROID_HOME%\platform-tools` to PATH |

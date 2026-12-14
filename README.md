@@ -39,7 +39,7 @@ Legend: ✅ done and verified · 🚧 in progress · ⬜ not started
 | --- | --- | --- |
 | 1 | Development environment & project initialization | ✅ |
 | 2 | PostgreSQL, PostGIS & Prisma | ✅ |
-| 3 | Authentication & account management | ⬜ |
+| 3 | Authentication & account management | 🚧 |
 | 4 | Profile creation & photo uploads | ⬜ |
 | 5 | Google Maps & GPS integration | ⬜ |
 | 6 | Nearby discovery engine | ⬜ |
@@ -74,6 +74,21 @@ Legend: ✅ done and verified · 🚧 in progress · ⬜ not started
 - ✅ `/api/health` reports database status and PostGIS version (503 if the database is down)
 - ✅ 16 automated tests on an isolated `lovemap_test` database
 
+### Phase 3: what works today
+
+Status 🚧: the backend is covered by 21 automated tests and a live smoke test, and the mobile app typechecks, lints and bundles. It still has to be tried on a phone or emulator before it is marked ✅.
+
+- ✅ Sign up with email, password, name and date of birth (18+ checked in the app, the API and the database)
+- ✅ Sign in and sign out; stay signed in across app restarts (refresh token in the OS keystore via `expo-secure-store`)
+- ✅ Short-lived access tokens (JWT, 15 min) with rotating refresh tokens (30 days, stored hashed); reuse of an old refresh token ends that session everywhere
+- ✅ Logout, a password change, suspension or deletion takes effect at once, not when the access token expires
+- ✅ Email verification and password reset with 6-digit codes (hashed, 15-minute expiry, 5 attempts, 60 s resend cooldown)
+- ✅ Change password (signs out other devices), sign out on all devices, delete account (soft delete, location erased, all sessions ended)
+- ✅ scrypt password hashing; login rate limits per IP and per account; same response for unknown email and wrong password; audit log of security events
+- ✅ Mobile: sign-in, sign-up, forgot-password, verify-email, change-password and delete-account screens; route guards keep signed-out users out of the app; an offline screen when a saved session can't be restored
+
+**Not built yet:** no email provider is connected. In development the codes are printed in the backend terminal; in production nothing is sent (connect a provider before launch). The purge job that permanently erases deleted accounts is also not built yet.
+
 ### Not functional yet (shown honestly in the app)
 
-Each tab shows a "Not available yet · arrives in Phase N" card. No profiles, login, map, swiping, chat, calls or payments work yet.
+Tabs that aren't built yet show a "Not available yet · arrives in Phase N" card. No profiles, map, swiping, chat, calls or payments work yet.

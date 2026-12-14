@@ -3,14 +3,24 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { Colors, Spacing, Typography } from '@/constants/theme';
 
 /** Tappable inline text, e.g. "Forgot password?". */
-export function TextLink({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) {
+export function TextLink({
+  title,
+  onPress,
+  disabled,
+  align = 'center',
+}: {
+  title: string;
+  onPress: () => void;
+  disabled?: boolean;
+  align?: 'center' | 'flex-start' | 'flex-end';
+}) {
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       hitSlop={8}
       accessibilityRole="link"
-      style={({ pressed }) => [styles.root, (pressed || disabled) && styles.dim]}>
+      style={({ pressed }) => [styles.root, { alignSelf: align }, (pressed || disabled) && styles.dim]}>
       <Text style={styles.text}>{title}</Text>
     </Pressable>
   );

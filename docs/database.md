@@ -106,7 +106,7 @@ erDiagram
 | `Conversation` / `Message` | 1:1 chat per match; read receipts via `readAt` | unique `matchId`; index (`conversationId`, `createdAt`) |
 | `Block` | Blocks | unique (`blocker`, `blocked`); CHECK not self |
 | `Report` | Safety reports (user, message or photo) | survives account deletion (SET NULL) |
-| `Verification` | Email/phone codes (hashed); selfie/liveness decisions | no biometric data stored |
+| `Verification` | Email, phone and password-reset codes (HMAC-hashed, expiry, attempt count); selfie/liveness decisions | no biometric data stored |
 | `Subscription` | RevenueCat-verified entitlements | unique `originalTransactionId` |
 | `Event` | Moderated public events at public venues | GiST on `point`; unique (`source`, `externalId`) |
 | `SavedPlace` | Bookmarked public places (Google Places) | unique (`userId`, `googlePlaceId`) |
@@ -124,8 +124,8 @@ erDiagram
 
 ## Data retention
 
-1. *Delete account* sets `status = DELETED` and `deletedAt`, hides the user everywhere and revokes all sessions (Phase 3).
-2. A purge job then hard-deletes the `User` row. Foreign keys decide what goes with it:
+1. *Delete account* (`DELETE /api/account`) sets `status = DELETED` and `deletedAt`, hides the user everywhere, revokes all sessions and deletes the location row.
+2. A purge job (**not built yet**) then hard-deletes the `User` row. Foreign keys decide what goes with it:
    - **Cascade:** photos, location, preferences, interests, swipes, matches, conversations, messages, tokens, notifications, saved places, calls, subscriptions.
    - **Set null** (kept for safety and compliance): reports, audit log entries, events the user created or moderated.
 3. `DELETE /api/location` removes the location row immediately.
